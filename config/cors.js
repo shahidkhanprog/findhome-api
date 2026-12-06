@@ -1,13 +1,30 @@
+
 import cors from "cors";
 import { env } from "./env.js";
 
-const allowedOrigins = env.clientUrl.split(",").map((origin) => origin.trim());
+const allowedOrigins = env.clientUrl
+  .split(",")
+  .map((origin) => origin.trim().replace(/\/+$/, ""))
+  .filter(Boolean);
+
+console.log("CORS allowed origins:", allowedOrigins);
 
 export const corsMiddleware = cors({
   origin(origin, callback) {
-    // Allow server-to-server and local tools that do not send an Origin header.
-    if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
-    return callback(new Error("Origin is not allowed by CORS"));
+    const normalizedOrigin = origin?.trim().replace(/\/+$/, "");
+
+    console.log("Incoming origin:", normalizedOrigin);
+
+    if (!normalizedOrigin || allowedOrigins.includes(normalizedOrigin)) {
+      return callback(null, true);
+    }
+
+    console.error("Rejected origin:", normalizedOrigin);
+    return callback(null, false);
   },
+
   credentials: true,
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization"],
+  optionsSuccessStatus: 204,
 });
