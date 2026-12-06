@@ -4,6 +4,12 @@ import resend from "../lib/resend.js";
 import jwt from "jsonwebtoken";
 import crypto from "crypto";
 
+const authCookieOptions = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+};
+
 // OTP STORE (TEMP MEMORY)
 const otpStore = new Map();
 // ==================================================================================================================================================
@@ -80,7 +86,7 @@ export const login = async (req, res) => {
     const { password: _, ...userData } = user;
 
     res.cookie("token", token, {
-      httpOnly: true,
+      ...authCookieOptions,
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
 
@@ -94,7 +100,7 @@ export const login = async (req, res) => {
 //                                                                          LOGOUT
 // ==================================================================================================================================================
 export const logout = (req, res) => {
-  res.clearCookie("token").json({ message: "Logged out" });
+  res.clearCookie("token", authCookieOptions).json({ message: "Logged out" });
 };
 // ==================================================================================================================================================
 //                                                                FORGOT PASSWORD (SEND OTP - RESEND)

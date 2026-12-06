@@ -53,6 +53,10 @@ api/
 
 A basic liveness endpoint is available at `/health`.
 
+In production, the login token cookie is configured for cross-site HTTPS requests
+(`SameSite=None; Secure`). Browser clients must send API requests with credentials
+enabled, and `CLIENT_URL` must include the exact frontend origin.
+
 ## Environment variables
 
 See `.env.example`. Never commit `.env` or real credentials. `CLIENT_URL` accepts a comma-separated list of allowed browser origins.
