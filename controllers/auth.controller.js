@@ -11,6 +11,7 @@ const authCookieOptions = {
   httpOnly: true,
   secure: isProduction,
   sameSite: isProduction ? "none" : "lax",
+  partitioned: isProduction,
 };
 
 // OTP STORE (TEMP MEMORY)
