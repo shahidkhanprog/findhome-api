@@ -7,6 +7,15 @@ import prisma from "../lib/prisma.js";
 // ==============================================================================================================================================
 const canModify = (tokenUserId, isAdmin, post) =>
   isAdmin || post.userId === tokenUserId;
+
+const parseInteger = (value) => {
+  if (value === undefined || value === null || value === "") return undefined;
+  const parsed = Number(value);
+  return Number.isInteger(parsed) ? parsed : undefined;
+};
+
+const trimString = (value) =>
+  typeof value === "string" ? value.trim() : undefined;
 // ==============================================================================================================================================
 //                                                                        no auth required
 // ==============================================================================================================================================
@@ -20,11 +29,17 @@ export const getAllPosts = async (req, res) => {
         ...(city && { city: { contains: city, mode: "insensitive" } }),
         ...(listingType && { listingType: listingType }),
         ...(property && { property: property }),
-        ...(bedroom && { bedroom: parseInt(bedroom, 10) }),
+        ...(parseInteger(bedroom) !== undefined && {
+          bedroom: parseInteger(bedroom),
+        }),
         ...((minPrice || maxPrice) && {
           price: {
-            ...(minPrice && { gte: parseInt(minPrice, 10) }),
-            ...(maxPrice && { lte: parseInt(maxPrice, 10) }),
+            ...(parseInteger(minPrice) !== undefined && {
+              gte: parseInteger(minPrice),
+            }),
+            ...(parseInteger(maxPrice) !== undefined && {
+              lte: parseInteger(maxPrice),
+            }),
           },
         }),
       },
@@ -100,35 +115,62 @@ export const createPost = async (req, res) => {
     restaurant,
   } = req.body;
 
-  // Basic required field check
+  const titleText = trimString(title);
+  const addressText = trimString(address);
+  const cityText = trimString(city);
+  const priceValue = parseInteger(price);
+  const bedroomValue = parseInteger(bedroom);
+  const bathroomValue = parseInteger(bathroom);
+  const sizeValue = parseInteger(size);
+  const schoolValue = parseInteger(school);
+  const busValue = parseInteger(bus);
+  const restaurantValue = parseInteger(restaurant);
+  const latitudeText = trimString(latitude?.toString());
+  const longitudeText = trimString(longitude?.toString());
+
   if (
-    !title ||
-    !price ||
-    !address ||
-    !city ||
-    !latitude ||
-    !longitude ||
-    !listingType ||
-    !property
+    !titleText ||
+    priceValue === undefined ||
+    !addressText ||
+    !cityText ||
+    !latitudeText ||
+    !longitudeText ||
+    typeof listingType !== "string" ||
+    !listingType.trim() ||
+    typeof property !== "string" ||
+    !property.trim() ||
+    (images !== undefined && !Array.isArray(images))
   ) {
     return res.status(400).json({ message: "Missing required post fields" });
+  }
+  if (
+    (bedroom !== undefined && bedroomValue === undefined) ||
+    (bathroom !== undefined && bathroomValue === undefined) ||
+    (size !== undefined && sizeValue === undefined) ||
+    (school !== undefined && schoolValue === undefined) ||
+    (bus !== undefined && busValue === undefined) ||
+    (restaurant !== undefined && restaurantValue === undefined) ||
+    (desc !== undefined && typeof desc !== "string") ||
+    (income !== undefined && typeof income !== "string")
+  ) {
+    return res.status(400).json({ message: "Invalid post field" });
   }
 
   try {
     const post = await prisma.post.create({
       data: {
         userId: tokenUserId,
-        title: title.trim(),
-        price: parseInt(price, 10),
+        title: titleText,
+        price: priceValue,
         images: images ?? [],
-        address: address.trim(),
-        city: city.trim(),
-        bedroom: parseInt(bedroom, 10),
-        bathroom: parseInt(bathroom, 10),
-        latitude: latitude.toString().trim(),
-        longitude: longitude.toString().trim(),
-        listingType,
-        property,
+        address: addressText,
+        city: cityText,
+        ...(bedroomValue !== undefined && { bedroom: bedroomValue }),
+        ...(bathroomValue !== undefined && { bathroom: bathroomValue }),
+        latitude: latitudeText,
+        longitude: longitudeText,
+        listingType: listingType.trim(),
+        property: property.trim(),
         status: status ?? "available",
 
         ...(desc && {
@@ -138,10 +180,10 @@ export const createPost = async (req, res) => {
               utilities: utilities ?? "",
               pet: pet ?? "",
               income: income ? income.trim() : "",
-              size: size ? parseInt(size, 10) : 0,
-              school: school ? parseInt(school, 10) : 0,
-              bus: bus ? parseInt(bus, 10) : 0,
-              restaurant: restaurant ? parseInt(restaurant, 10) : 0,
+              size: sizeValue ?? 0,
+              school: schoolValue ?? 0,
+              bus: busValue ?? 0,
+              restaurant: restaurantValue ?? 0,
             },
           },
         }),
@@ -179,6 +221,19 @@ export const createPostDetails = async (req, res) => {
       .status(400)
       .json({ message: "Missing required postDetails fields" });
   }
+  if (
+    typeof desc !== "string" ||
+    typeof postId !== "string" ||
+    parseInteger(size) === undefined ||
+    (school !== undefined && parseInteger(school) === undefined) ||
+    (bus !== undefined && parseInteger(bus) === undefined) ||
+    (restaurant !== undefined && parseInteger(restaurant) === undefined) ||
+    (income !== undefined && typeof income !== "string")
+  ) {
+    return res
+      .status(400)
+      .json({ message: "Invalid postDetails fields" });
+  }
 
   try {
     // Verify post exists and requester owns it (or is admin)
@@ -200,18 +255,18 @@ export const createPostDetails = async (req, res) => {
         desc: desc.trim(),
         utilities,
         pet,
-        income: (income || "").trim(),
-        size: parseInt(size, 10),
-        school: school ? parseInt(school, 10) : 0,
-        bus: bus ? parseInt(bus, 10) : 0,
-        restaurant: restaurant ? parseInt(restaurant, 10) : 0,
+        income: typeof income === "string" ? income.trim() : "",
+        size: parseInteger(size),
+        school: parseInteger(school) ?? 0,
+        bus: parseInteger(bus) ?? 0,
+        restaurant: parseInteger(restaurant) ?? 0,
       },
     });
 
     res.status(201).json(details);
   } catch (error) {
     console.error("Error creating post details:", error);
-    res.status(500).json({ message: "Internal server error ss" });
+    res.status(500).json({ message: "Internal server error" });
   }
 };
 // ==============================================================================================================================================
@@ -261,21 +316,61 @@ export const updatePost = async (req, res) => {
       restaurant,
     } = req.body;
 
+    const numericFields = { price, bedroom, bathroom, size, school, bus, restaurant };
+    for (const [field, value] of Object.entries(numericFields)) {
+      if (value !== undefined && parseInteger(value) === undefined) {
+        return res
+          .status(400)
+          .json({ message: `Invalid numeric field: ${field}` });
+      }
+    }
+    for (const [field, value] of Object.entries({
+      title,
+      address,
+      city,
+      desc,
+      income,
+      listingType,
+      property,
+    })) {
+      if (value !== undefined && typeof value !== "string") {
+        return res
+          .status(400)
+          .json({ message: `Invalid field: ${field}` });
+      }
+    }
+    if (images !== undefined && !Array.isArray(images)) {
+      return res
+        .status(400)
+        .json({ message: "Invalid field: images" });
+    }
+    for (const [field, value] of Object.entries({ latitude, longitude })) {
+      if (
+        value !== undefined &&
+        (value === null ||
+          (typeof value !== "string" && typeof value !== "number"))
+      ) {
+        return res
+          .status(400)
+          .json({ message: `Invalid field: ${field}` });
+      }
+    }
+
     // Build post update payload — only include fields that were sent
     const postData = {
       ...(title !== undefined && { title: title.trim() }),
-      ...(price !== undefined && { price: parseInt(price, 10) }),
+      ...(price !== undefined && { price: parseInteger(price) }),
       ...(images !== undefined && { images }),
       ...(address !== undefined && { address: address.trim() }),
       ...(city !== undefined && { city: city.trim() }),
-      ...(bedroom !== undefined && { bedroom: parseInt(bedroom, 10) }),
-      ...(bathroom !== undefined && { bathroom: parseInt(bathroom, 10) }),
+      ...(bedroom !== undefined && { bedroom: parseInteger(bedroom) }),
+      ...(bathroom !== undefined && { bathroom: parseInteger(bathroom) }),
       ...(latitude !== undefined && { latitude: latitude.toString().trim() }),
       ...(longitude !== undefined && {
         longitude: longitude.toString().trim(),
       }),
-      ...(listingType !== undefined && { listingType }),
-      ...(property !== undefined && { property }),
+      ...(listingType !== undefined && { listingType: listingType.trim() }),
+      ...(property !== undefined && { property: property.trim() }),
       ...(status !== undefined && { status }),
     };
 
@@ -302,22 +397,22 @@ export const updatePost = async (req, res) => {
                 desc: desc ? desc.trim() : "",
                 utilities: utilities ?? "",
                 pet: pet ?? "",
-                income: income ? income.trim() : "",
-                size: size ? parseInt(size, 10) : 0,
-                school: school ? parseInt(school, 10) : 0,
-                bus: bus ? parseInt(bus, 10) : 0,
-                restaurant: restaurant ? parseInt(restaurant, 10) : 0,
+                income: typeof income === "string" ? income.trim() : "",
+                size: parseInteger(size) ?? 0,
+                school: parseInteger(school) ?? 0,
+                bus: parseInteger(bus) ?? 0,
+                restaurant: parseInteger(restaurant) ?? 0,
               },
               update: {
                 ...(desc !== undefined && { desc: desc.trim() }),
                 ...(utilities !== undefined && { utilities }),
                 ...(pet !== undefined && { pet }),
                 ...(income !== undefined && { income: income.trim() }),
-                ...(size !== undefined && { size: parseInt(size, 10) }),
-                ...(school !== undefined && { school: parseInt(school, 10) }),
-                ...(bus !== undefined && { bus: parseInt(bus, 10) }),
+                ...(size !== undefined && { size: parseInteger(size) }),
+                ...(school !== undefined && { school: parseInteger(school) }),
+                ...(bus !== undefined && { bus: parseInteger(bus) }),
                 ...(restaurant !== undefined && {
-                  restaurant: parseInt(restaurant, 10),
+                  restaurant: parseInteger(restaurant),
                 }),
               },
             },
@@ -408,11 +503,17 @@ export const getActiveOwnerPosts = async (req, res) => {
         ...(city && { city: { contains: city, mode: "insensitive" } }),
         ...(listingType && { listingType }),
         ...(property && { property }),
-        ...(bedroom && { bedroom: parseInt(bedroom, 10) }),
+        ...(parseInteger(bedroom) !== undefined && {
+          bedroom: parseInteger(bedroom),
+        }),
         ...((minPrice || maxPrice) && {
           price: {
-            ...(minPrice && { gte: parseInt(minPrice, 10) }),
-            ...(maxPrice && { lte: parseInt(maxPrice, 10) }),
+            ...(parseInteger(minPrice) !== undefined && {
+              gte: parseInteger(minPrice),
+            }),
+            ...(parseInteger(maxPrice) !== undefined && {
+              lte: parseInteger(maxPrice),
+            }),
           },
         }),
       },
@@ -436,10 +537,8 @@ export const getActiveOwnerPosts = async (req, res) => {
 // ==============================================================================================================================================
 export const getPostStats = async (req, res) => {
   try {
-    const { userId, isAdmin } = req.query;
-
-    // Admin sees platform-wide stats, User sees only their own
-    const userFilter = isAdmin === "true" ? {} : { userId };
+    // Use authenticated values only; never trust stats scope from the query string.
+    const userFilter = req.isAdmin ? {} : { userId: req.userId };
 
     const [available, sold, pending, rented, publicVisible] = await Promise.all([
       prisma.post.count({ where: { status: "available", ...userFilter } }),
