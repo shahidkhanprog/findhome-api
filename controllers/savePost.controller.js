@@ -73,7 +73,9 @@ export const getSavedPosts = async (req, res) => {
       orderBy: { createdAt: "desc" },
     });
 
-    res.status(200).json(savedPosts);
+    res
+      .status(200)
+      .json(savedPosts.filter((savedPost) => savedPost.post?.user));
   } catch (error) {
     console.error("Get Saved Posts Error:", error);
     res.status(500).json({ message: "Internal server error" });

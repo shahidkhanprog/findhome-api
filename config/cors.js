@@ -7,10 +7,6 @@ const allowedOrigins = env.clientUrl
   .map((origin) => origin.trim().replace(/\/+$/, ""))
   .filter(Boolean);
 
-if (!allowedOrigins.includes("https://findhome-api-itio.onrender.com/")) {
-  allowedOrigins.push("https://findhome-api-itio.onrender.com/");
-}
-
 console.log("CORS allowed origins:", allowedOrigins);
 
 export const corsMiddleware = cors({

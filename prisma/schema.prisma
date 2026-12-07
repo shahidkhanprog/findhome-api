@@ -68,7 +68,7 @@ model post {
   status      String   @default("available")
   createdAt   DateTime @default(now())
 
-  user        user        @relation(fields: [userId], references: [id])
+  user        user?       @relation(fields: [userId], references: [id])
   postDetails postDetail?
   savedPosts  savePost[]
 }
