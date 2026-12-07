@@ -17,7 +17,7 @@ npm run prisma:generate
 npm run dev
 ```
 
-The API is deployed at `https://findhome-api.vercel.app`. Override the port with `PORT` for local development.
+The API is deployed at `https://findhome-api-itio.onrender.com/`. Override the port with `PORT` for local development.
 
 ## Scripts
 
@@ -56,6 +56,7 @@ A basic liveness endpoint is available at `/health`.
 In production, the login token cookie is configured for cross-site HTTPS requests
 (`SameSite=None; Secure`). Browser clients must send API requests with credentials
 enabled, and `CLIENT_URL` must include the exact frontend origin.
+The deployed Vercel origin `https://findhome-api-itio.onrender.com/` is also allowed.
 
 ## Environment variables
 

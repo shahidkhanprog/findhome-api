@@ -4,10 +4,13 @@ import resend from "../lib/resend.js";
 import jwt from "jsonwebtoken";
 import crypto from "crypto";
 
+const isProduction =
+  process.env.NODE_ENV === "production" || process.env.RENDER === "true";
+
 const authCookieOptions = {
   httpOnly: true,
-  secure: process.env.NODE_ENV === "production",
-  sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+  secure: isProduction,
+  sameSite: isProduction ? "none" : "lax",
 };
 
 // OTP STORE (TEMP MEMORY)
