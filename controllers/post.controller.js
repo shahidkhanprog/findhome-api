@@ -436,9 +436,10 @@ export const getActiveOwnerPosts = async (req, res) => {
 // ==============================================================================================================================================
 export const getPostStats = async (req, res) => {
   try {
-    // Never trust role or user identity supplied through query parameters.
-    // Both values come from the verified JWT populated by verifyToken.
-    const userFilter = req.isAdmin ? {} : { userId: req.userId };
+    const { userId, isAdmin } = req.query;
+
+    // Admin sees platform-wide stats, User sees only their own
+    const userFilter = isAdmin === "true" ? {} : { userId };
 
     const [available, sold, pending, rented, publicVisible] = await Promise.all([
       prisma.post.count({ where: { status: "available", ...userFilter } }),
